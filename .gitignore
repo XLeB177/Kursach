@@ -17,3 +17,4 @@ logs/
 assets/avatars/*
 !assets/avatars/.gitkeep
 .postgres/
+/docs/
