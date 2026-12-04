@@ -1,7 +1,7 @@
 """Витрина магазина, карточки и корзина клиента."""
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (
-    QDialog, QFrame, QGridLayout, QHBoxLayout, QMessageBox, QScrollArea, QSpinBox,
+    QFrame, QGridLayout, QHBoxLayout, QMessageBox, QScrollArea, QSpinBox, QStackedWidget,
     QVBoxLayout, QWidget,
 )
 
@@ -21,7 +21,14 @@ class CatalogPage(QWidget):
         super().__init__(parent)
         self.actor_id = actor_id
         self.mode = mode
-        self.outer = QVBoxLayout(self)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.views = QStackedWidget()
+        layout.addWidget(self.views)
+        self.catalog = QWidget()
+        self.views.addWidget(self.catalog)
+        self.detail = None
+        self.outer = QVBoxLayout(self.catalog)
         self.outer.setSpacing(14)
         self.search = line(placeholder="Поиск по названию или описанию")
         self.category = self.players = self.duration = self.age = None
@@ -134,54 +141,75 @@ class CatalogPage(QWidget):
             self.refresh()
             return
         game = games[0]
-        dialog = QDialog(self)
-        dialog.setWindowTitle(game["name"])
-        dialog.setMinimumWidth(480)
-        layout = QVBoxLayout(dialog)
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.addWidget(button("← Назад", self.close_game), alignment=Qt.AlignmentFlag.AlignLeft)
+        contents = QScrollArea()
+        contents.setWidgetResizable(True)
+        contents.setFrameShape(QFrame.Shape.NoFrame)
+        layout.addWidget(contents, 1)
+        card = QWidget()
+        contents.setWidget(card)
+        details = QVBoxLayout(card)
+        summary = QHBoxLayout()
+        summary.setSpacing(24)
+        details.addLayout(summary)
         photo = label("")
-        photo.setPixmap(product_pixmap(game["image_path"], 190))
-        layout.addWidget(photo, alignment=Qt.AlignmentFlag.AlignHCenter)
+        photo.setPixmap(product_pixmap(game["image_path"], 200))
+        summary.addWidget(photo, alignment=Qt.AlignmentFlag.AlignTop)
+        fields = QVBoxLayout()
+        summary.addLayout(fields, 1)
         title = label(game["name"], "heading")
         title.setWordWrap(True)
-        layout.addWidget(title)
-        layout.addWidget(label(money(game["price"]), "subheading"))
-        layout.addWidget(label(f"{game['players_min']}–{game['players_max']} игроков  ·  "
+        fields.addWidget(title)
+        fields.addWidget(label(money(game["price"]), "subheading"))
+        fields.addWidget(label(f"{game['players_min']}–{game['players_max']} игроков  ·  "
                                f"{game['play_time']} мин  ·  {game['age']}+"))
-        layout.addWidget(label("Описание", "subheading"))
-        description = label(game["description"])
-        description.setWordWrap(True)
-        scroll = QScrollArea()
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(description)
-        scroll.setMinimumHeight(85)
-        layout.addWidget(scroll)
         if game["quantity"]:
             amount = QSpinBox()
             amount.setRange(1, game["quantity"])
-            layout.addWidget(actions(
+            amount.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
+            amount.setFixedWidth(77)
+            fields.addWidget(actions(
                 button("−", amount.stepDown), amount, button("+", amount.stepUp),
-                button("Добавить в корзину", lambda: self.add_to_cart(dialog, game["id"], amount.value()), True),
-            ))
+                button("Добавить в корзину", lambda: self.add_to_cart(game["id"], amount.value()), True),
+            ), alignment=Qt.AlignmentFlag.AlignLeft)
         else:
-            layout.addWidget(label("Нет в наличии"))
+            fields.addWidget(label("Нет в наличии"))
         favorites = inventory.favorite_ids(self.actor_id)
         toggle = button("Убрать из избранного" if product_id in favorites else "Добавить в избранное",
-                        lambda: self.update_detail_favorite(dialog, toggle, product_id))
+                        lambda: self.update_detail_favorite(toggle, product_id))
         toggle.setProperty("favorited", product_id in favorites)
-        layout.addWidget(toggle)
-        dialog.exec()
+        fields.addWidget(toggle, alignment=Qt.AlignmentFlag.AlignLeft)
+        fields.addStretch()
+        details.addWidget(label("Описание", "subheading"))
+        description = label(game["description"])
+        description.setWordWrap(True)
+        details.addWidget(description)
+        details.addStretch()
 
-    def update_detail_favorite(self, dialog, control, product_id):
+        self.close_game()
+        self.detail = page
+        self.views.addWidget(page)
+        self.views.setCurrentWidget(page)
+
+    def close_game(self):
+        if self.detail is not None:
+            self.views.setCurrentWidget(self.catalog)
+            self.views.removeWidget(self.detail)
+            self.detail.deleteLater()
+            self.detail = None
+
+    def update_detail_favorite(self, control, product_id):
         checked = not control.property("favorited")
-        if attempt(dialog, inventory.toggle_favorite, self.actor_id, product_id, checked)[0]:
+        if attempt(self, inventory.toggle_favorite, self.actor_id, product_id, checked)[0]:
             control.setProperty("favorited", checked)
             control.setText("Убрать из избранного" if checked else "Добавить в избранное")
             self.refresh()
 
-    def add_to_cart(self, dialog, product_id, quantity):
-        if attempt(dialog, order_flow.change_cart, self.actor_id, product_id, quantity, add=True)[0]:
-            QMessageBox.information(dialog, "Корзина", "Игра добавлена в корзину")
+    def add_to_cart(self, product_id, quantity):
+        if attempt(self, order_flow.change_cart, self.actor_id, product_id, quantity, add=True)[0]:
+            QMessageBox.information(self, "Корзина", "Игра добавлена в корзину")
 
 
 class CartPage(QWidget):

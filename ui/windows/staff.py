@@ -38,8 +38,8 @@ class StaffPage(QWidget):
         elif section == "Поставщики":
             self.first = combo([("Все статусы", None)] + [(s, s) for s in inventory.SUPPLIER_STATUSES])
         else:
-            self.first = combo([("Все роли", None)] + [(name, key) for key, name in ROLE_NAMES.items()])
-            self.second = combo([("Все статусы", None)] + [(name, key) for key, name in USER_STATUSES.items()])
+            self.first = combo([("Роль · без сортировки", None), ("Роль · А–Я", "asc"), ("Роль · Я–А", "desc")])
+            self.second = combo([("Статус · без сортировки", None), ("Статус · А–Я", "asc"), ("Статус · Я–А", "desc")])
         for control in (self.first, self.second):
             if control:
                 controls.addWidget(control)
@@ -72,10 +72,13 @@ class StaffPage(QWidget):
                 rows.append((row["id"], row["name"], row["email"], row["phone"], row["products"],
                              row["status"], self.row_actions(row)))
         else:
-            status = self.second.currentData()
-            for row in auth.list_users(self.actor_id, selection, search):
-                if status and row["status"] != status:
-                    continue
+            records = auth.list_users(self.actor_id, search=search)
+            status_order = self.second.currentData()
+            if status_order:
+                records.sort(key=lambda row: USER_STATUSES[row["status"]], reverse=status_order == "desc")
+            if selection:
+                records.sort(key=lambda row: ROLE_NAMES[row["role"]], reverse=selection == "desc")
+            for row in records:
                 avatar = label("")
                 avatar.setPixmap(avatar_pixmap(row["avatar_path"], row["name"], 42))
                 rows.append((row["id"], row["name"], row["email"], row["phone"], avatar,
