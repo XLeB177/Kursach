@@ -1,6 +1,6 @@
 """Окна входа и регистрации."""
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor, QPainter
+from PyQt6.QtGui import QColor, QKeySequence, QPainter, QShortcut
 from PyQt6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLineEdit, QStackedWidget, QVBoxLayout, QWidget
 
 from services import auth
@@ -33,6 +33,11 @@ class AuthWindow(QStackedWidget):
         self.background = load_pixmap(AUTH_BACKGROUND)
         self.addWidget(self.page(False))
         self.addWidget(self.page(True))
+        self.currentChanged.connect(self.focus_email)
+        self.focus_email(0)
+
+    def focus_email(self, index):
+        self.widget(index).findChild(QLineEdit).setFocus()
 
     def page(self, registration):
         page = AuthBackground(self.background)
@@ -57,6 +62,7 @@ class AuthWindow(QStackedWidget):
         password.setEchoMode(QLineEdit.EchoMode.Password)
         for field in (email, password):
             field.setAccessibleName(field.placeholderText())
+        fields = [email, password]
         layout.addWidget(email)
         if registration:
             confirmation = line(placeholder="Подтверждение пароля")
@@ -69,6 +75,7 @@ class AuthWindow(QStackedWidget):
             passwords.addWidget(confirmation, 1)
             layout.addLayout(passwords)
             layout.addWidget(consent)
+            fields.extend((confirmation, consent))
 
             def submit():
                 self.register(email, password, confirmation, consent)
@@ -78,6 +85,14 @@ class AuthWindow(QStackedWidget):
 
             def submit():
                 self.login(email, password)
+
+        for before, after in zip(fields, fields[1:]):
+            down = QShortcut(QKeySequence(Qt.Key.Key_Down), before)
+            down.setContext(Qt.ShortcutContext.WidgetShortcut)
+            down.activated.connect(after.setFocus)
+            up = QShortcut(QKeySequence(Qt.Key.Key_Up), after)
+            up.setContext(Qt.ShortcutContext.WidgetShortcut)
+            up.activated.connect(before.setFocus)
 
         password.returnPressed.connect(submit)
         if registration:
@@ -94,7 +109,7 @@ class AuthWindow(QStackedWidget):
 
     @guarded
     def login(self, email, password):
-        user = auth.login(email.text(), password.text())
+        user = auth.login(email.text(), password.text(), remember_client=True)
         password.clear()
         self.on_login(user)
 

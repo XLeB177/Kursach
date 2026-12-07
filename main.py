@@ -31,6 +31,7 @@ def handle_exception(exc_type, exc_value, exc_traceback):
 def connect_project_database(window):
     config = project_database_config()
     if config is None:
+        QTimer.singleShot(0, window.restore_session)
         return
 
     status = window.statusBar()
@@ -59,6 +60,7 @@ def connect_project_database(window):
         if ready:
             status.clearMessage()
             status.hide()
+            window.restore_session()
         else:
             status.showMessage("Локальная база недоступна. Подробности в logs/app.log.")
             retry.show()

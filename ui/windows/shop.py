@@ -6,6 +6,7 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QMainWindow, QVBoxLayout, QWidget
 
 from repositories import users
+from services import auth
 from services.permissions import ROLE_NAMES, allowed, require
 from services.validators import ValidationError
 from ui.widgets.common import attempt, button, label
@@ -28,6 +29,7 @@ NAV_ICONS = {
     "Товары": "box", "Заказы": "orders", "Пользователи": "users", "Поставщики": "truck",
 }
 SECTION_TITLES = {"Каталог": "Каталог настольных игр", "Товары": "Управление товарами"}
+REMEMBER_KEY = "session/client"
 
 
 class ShopWindow(QMainWindow):
@@ -40,7 +42,7 @@ class ShopWindow(QMainWindow):
         self.setWindowIcon(icon("logo"))
         self.resize(1180, 780)
         self.setMinimumSize(875, 650)
-        self.logout()
+        self.show_login()
 
     def apply_theme(self, theme):
         self.theme = theme if theme in ("light", "dark") else "light"
@@ -50,10 +52,37 @@ class ShopWindow(QMainWindow):
         if self.user:
             self.settings.setValue(f"users/{self.user['id']}/theme", self.theme)
 
-    def logout(self):
+    def show_login(self):
         self.user = None
         self.apply_theme("dark")
-        self.setCentralWidget(AuthWindow(self.logged_in))
+        self.setCentralWidget(AuthWindow(self.sign_in))
+
+    def logout(self):
+        self.settings.remove(REMEMBER_KEY)
+        self.settings.sync()
+        self.show_login()
+
+    def sign_in(self, user):
+        token = user.pop("remember_token", None)
+        if token:
+            self.settings.setValue(REMEMBER_KEY, token)
+        else:
+            self.settings.remove(REMEMBER_KEY)
+        self.settings.sync()
+        self.logged_in(user)
+
+    def restore_session(self):
+        token = self.settings.value(REMEMBER_KEY, "", type=str)
+        if self.user is not None or not token:
+            return
+        checked, user = attempt(self, auth.restore_client, token)
+        if not checked:
+            return
+        if user is None:
+            self.settings.remove(REMEMBER_KEY)
+            self.settings.sync()
+            return
+        self.logged_in(user)
 
     def logged_in(self, user):
         self.user = user

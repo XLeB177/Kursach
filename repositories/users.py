@@ -30,6 +30,16 @@ def get(user_id):
         return cur.fetchone()
 
 
+def get_active_client_for_login(user_id):
+    with transaction() as cur:
+        cur.execute(
+            f"""SELECT {PUBLIC_FIELDS}, password_hash FROM users
+                WHERE id = %s AND role = 'client' AND status = 'active'""",
+            (user_id,),
+        )
+        return cur.fetchone()
+
+
 def update_profile(user_id, name, phone, avatar_path):
     with transaction() as cur:
         cur.execute(
