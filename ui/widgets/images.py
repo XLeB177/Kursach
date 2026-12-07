@@ -8,27 +8,37 @@ from PyQt6.QtWidgets import QApplication, QLabel
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
 LOGO_RELATIVE = "assets/logo.png"
+BANNER_RELATIVE = "assets/banner.png"
 
 
 def load_pixmap(relative_path: str | None) -> QPixmap | None:
-    """Вернуть картинку или None, если пути нет или файл не читается."""
+    """Загрузить читаемую картинку по относительному пути внутри assets."""
     if not relative_path:
         return None
-    path = _ROOT / relative_path
-    try:
-        if not path.is_file():
-            return None
-        pixmap = QPixmap(str(path))
-        if pixmap.isNull():
-            return None
-        return pixmap
-    except OSError:
+    relative = Path(relative_path)
+    if relative.anchor or ".." in relative.parts:
         return None
+    try:
+        path = (_ROOT / relative).resolve(strict=True)
+        if not path.is_relative_to(_ROOT / "assets") or not path.is_file():
+            return None
+    except (OSError, RuntimeError, ValueError):
+        return None
+    pixmap = QPixmap(str(path))
+    return None if pixmap.isNull() else pixmap
 
 
 def logo_pixmap() -> QPixmap | None:
     """Логотип или None — тогда в окне текст «Магазин настольных игр»."""
     return load_pixmap(LOGO_RELATIVE)
+
+
+def banner_pixmap() -> QPixmap | None:
+    pixmap = load_pixmap(BANNER_RELATIVE)
+    if pixmap is None:
+        return None
+    return pixmap.scaled(300, 120, Qt.AspectRatioMode.KeepAspectRatio,
+                         Qt.TransformationMode.SmoothTransformation)
 
 
 def set_logo_on_label(label: QLabel) -> None:

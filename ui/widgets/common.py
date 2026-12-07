@@ -3,11 +3,12 @@ import logging
 from functools import wraps
 
 from psycopg2 import Error as DatabaseError
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QPointF, Qt
+from PyQt6.QtGui import QPainter, QPalette, QPen, QPolygonF
 from PyQt6.QtWidgets import (
     QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QHeaderView,
-    QLabel, QLineEdit, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem,
-    QVBoxLayout, QWidget,
+    QLabel, QLineEdit, QListView, QMessageBox, QPushButton, QStyle, QStyleOptionComboBox,
+    QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from services.validators import ValidationError
@@ -61,8 +62,28 @@ def line(value="", placeholder=""):
     return widget
 
 
+class StyledComboBox(QComboBox):
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        option = QStyleOptionComboBox()
+        self.initStyleOption(option)
+        arrow = self.style().subControlRect(
+            QStyle.ComplexControl.CC_ComboBox, option, QStyle.SubControl.SC_ComboBoxArrow, self,
+        )
+        color = option.palette.color(QPalette.ColorRole.ButtonText)
+        pen = QPen(color, 1.6)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(pen)
+        painter.translate(arrow.center())
+        painter.drawPolyline(QPolygonF([QPointF(-4, -2), QPointF(0, 2), QPointF(4, -2)]))
+
+
 def combo(choices, current=None):
-    widget = QComboBox()
+    widget = StyledComboBox()
+    widget.setView(QListView(widget))
     for text, value in choices:
         widget.addItem(text, value)
     index = widget.findData(current)

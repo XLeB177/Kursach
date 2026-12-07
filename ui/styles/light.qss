@@ -1,17 +1,47 @@
-QWidget { background: #f3f6f4; color: #202d28; }
-QFrame#sidebar, QFrame#sidebar QLabel { background: #193a31; color: #f1f7f4; }
-QFrame#sidebar QPushButton { background: #21483c; border: 1px solid #31574a; color: #f1f7f4; }
-QFrame#sidebar QPushButton:checked { background: #d1edda; border-color: #d1edda; color: #17392e; }
-QFrame#sidebar QPushButton:hover { border-color: #8fb8a8; }
-QFrame#banner, QFrame#banner QLabel { background: #d8e9df; }
-QFrame#gameCard, QFrame#gameCard QLabel { background: #ffffff; }
+QWidget { background: #f7f0e5; color: #112f2c; }
+QFrame#sidebar, QFrame#sidebar QLabel { background: #112f2c; color: #f7f0e5; }
+QFrame#sidebar QPushButton { background: #112f2c; border-color: #112f2c; color: #f7f0e5; }
+QFrame#sidebar QPushButton:hover { background: #20423d; border-color: #4c7067; }
+QFrame#sidebar QPushButton:checked { background: #f0d7c8; border-color: #f0d7c8; color: #112f2c; }
+QFrame#sidebar QPushButton:focus { border-color: #e9a38d; }
+QFrame#banner { background: #f1d9c7; border: 1px solid #e8c9b3; }
+QFrame#banner QLabel { background: transparent; }
+QFrame#gameCard { background: #fffcf6; border: 1px solid #e2d4c6; }
+QFrame#gameCard QLabel { background: transparent; }
+QFrame#gameCard QLabel#cardPhoto { background: #eee3d7; color: #705b50; }
+QLabel#fieldLabel, QLabel#cardSpecs { color: #705b50; }
+QLabel#cardStock { color: #426454; }
+QLabel#cardStock[unavailable="true"] { color: #895046; }
+QLabel#cardPrice, QLabel#detailPrice, QLabel#cartTotal { color: #a64631; }
+
 QPushButton, QLineEdit, QSpinBox, QComboBox, QPlainTextEdit, QListWidget {
-    background: #ffffff; border: 1px solid #a5bbb0;
+    background: #fffcf6; border-color: #d3bbaa;
 }
-QPushButton:hover, QTabBar::tab:selected { background: #e2f1e8; }
-QPushButton:checked { background: #c4e4d1; border-color: #639880; }
-QPushButton[primary="true"] { background: #26614d; color: #ffffff; border-color: #26614d; }
-QPushButton[primary="true"]:hover { background: #33735d; }
-QPushButton:disabled { background: #e7ebe9; color: #6a7770; border-color: #c4cfca; }
-QHeaderView::section, QTabBar::tab { background: #e8eeeb; }
-QTableWidget { background: #ffffff; alternate-background-color: #edf4f0; selection-background-color: #cce5d5; selection-color: #17392e; }
+QPushButton:hover, QComboBox:hover { background: #faebdd; border-color: #b88470; }
+QPushButton:focus, QLineEdit:focus, QSpinBox:focus, QComboBox:focus,
+QComboBox:on, QPlainTextEdit:focus, QListWidget:focus { border-color: #a64631; }
+QPushButton:checked { background: #f1d9c7; color: #682b1e; border-color: #ba8c76; }
+QPushButton[primary="true"] { background: #a64631; color: #ffffff; border-color: #a64631; }
+QPushButton[primary="true"]:hover { background: #8b3929; border-color: #8b3929; }
+QPushButton[primary="true"]:focus { border-color: #542419; }
+QPushButton:disabled, QComboBox:disabled { background: #eee5da; color: #786459; border-color: #dccbbd; }
+QComboBox QFrame { background: #fffcf6; }
+QComboBox QAbstractItemView {
+    background: #fffcf6; color: #112f2c; border-color: #d3bbaa;
+    selection-background-color: #f1d9c7; selection-color: #52261b;
+}
+QComboBox QAbstractItemView::item:selected, QComboBox QAbstractItemView::item:hover {
+    background: #f1d9c7; color: #52261b;
+}
+QScrollBar, QAbstractScrollArea::corner { background: #f0e4d7; }
+QScrollBar::handle { background: #b98f7a; }
+QScrollBar::handle:hover { background: #945c47; }
+QScrollBar::handle:pressed { background: #7e4734; }
+
+QHeaderView::section, QTabBar::tab { background: #efe1d2; }
+QTabBar::tab:selected { background: #ebc8b3; color: #52261b; }
+QTableWidget {
+    background: #fffcf6; border: 1px solid #e2d4c6;
+    alternate-background-color: #f7eee3;
+    selection-background-color: #efcfbb; selection-color: #52261b;
+}
