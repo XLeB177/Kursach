@@ -4,11 +4,11 @@ QFrame#sidebar QPushButton { background: #112f2c; border-color: #112f2c; color: 
 QFrame#sidebar QPushButton:hover { background: #20423d; border-color: #4c7067; }
 QFrame#sidebar QPushButton:checked { background: #f0d7c8; border-color: #f0d7c8; color: #112f2c; }
 QFrame#sidebar QPushButton:focus { border-color: #e9a38d; }
-QFrame#banner { background: #f1d9c7; border: 1px solid #e8c9b3; }
-QFrame#banner QLabel { background: transparent; }
+QFrame#banner { background: #112f2c; border: 1px solid #31574e; }
+QFrame#banner QLabel { background: transparent; color: #f7f0e5; }
 QFrame#gameCard { background: #fffcf6; border: 1px solid #e2d4c6; }
 QFrame#gameCard QLabel { background: transparent; }
-QFrame#gameCard QLabel#cardPhoto { background: #eee3d7; color: #705b50; }
+QFrame#gameCard QFrame#cardPhoto { background: #eee3d7; color: #705b50; }
 QLabel#fieldLabel, QLabel#cardSpecs { color: #705b50; }
 QLabel#cardStock { color: #426454; }
 QLabel#cardStock[unavailable="true"] { color: #895046; }
@@ -45,3 +45,10 @@ QTableWidget {
     alternate-background-color: #f7eee3;
     selection-background-color: #efcfbb; selection-color: #52261b;
 }
+
+QFrame#contentPanel { background: #fffcf6; border: 1px solid #e2d4c6; border-radius: 12px; }
+QFrame#contentPanel QLabel { background: transparent; }
+QLabel#sectionHeading { color: #a64631; }
+QPushButton#authLink { background: transparent; border-color: transparent; color: #a64631; }
+QPushButton#authLink:hover { color: #8b3929; }
+QPushButton#authLink:focus { border-color: #a64631; }

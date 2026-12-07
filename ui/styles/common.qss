@@ -4,22 +4,25 @@ QLabel#bannerTitle { font-size: 30px; font-weight: 700; }
 QLabel#subheading { font-size: 17px; font-weight: 700; }
 QLabel#cardPrice, QLabel#cartTotal { font-size: 24px; font-weight: 700; }
 QLabel#detailPrice { font-size: 30px; font-weight: 700; }
-QLabel#brand { font-size: 19px; font-weight: 700; }
+QLabel#brand, QLabel#sidebarBrand { font-size: 16px; font-weight: 700; }
+QLabel#sectionHeading { font-size: 20px; font-weight: 700; }
 QLabel#fieldLabel, QLabel#cardSpecs, QLabel#cardStock { font-size: 13px; }
 QLabel#fieldLabel { font-weight: 600; }
 QFrame#authPanel, QFrame#gameCard, QFrame#banner { border-radius: 14px; }
-QLabel#cardPhoto { border-radius: 10px; }
+QFrame#cardPhoto { border-radius: 10px; }
 QPushButton, QLineEdit, QSpinBox, QComboBox, QPlainTextEdit, QListWidget {
     border: 1px solid;
     border-radius: 8px;
     min-height: 22px;
     padding: 5px 9px;
 }
-QPushButton { padding: 5px 12px; }
+QPushButton { padding: 6px 12px; }
+QPushButton#iconAction { padding: 4px; }
 QPushButton[primary="true"] { font-weight: 600; }
 QPushButton[category="true"] { border-radius: 16px; }
 QLineEdit#catalogSearch { min-height: 26px; padding-left: 12px; }
-QFrame#sidebar QPushButton { text-align: left; min-height: 27px; }
+QFrame#sidebar QPushButton { text-align: left; min-height: 26px; padding: 7px 12px; }
+QPushButton[category="true"] { text-align: left; }
 
 QComboBox { padding-right: 32px; combobox-popup: 0; }
 QComboBox::drop-down {
@@ -44,5 +47,17 @@ QScrollBar::add-line, QScrollBar::sub-line { width: 0px; height: 0px; border: no
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 
 QTableWidget { border-radius: 8px; gridline-color: transparent; }
-QHeaderView::section { padding: 8px; border: none; font-weight: 600; }
+QTableWidget::item { padding: 8px 12px; }
+QHeaderView::section { padding: 8px 12px; border: none; font-weight: 600; }
 QTabBar::tab { padding: 7px 13px; margin-right: 3px; border-radius: 8px; }
+
+QTableWidget QWidget[tableCell="true"] { background: transparent; }
+QSpinBox::up-button, QSpinBox::down-button {
+    subcontrol-origin: border;
+    width: 22px;
+    background: transparent;
+    border: none;
+}
+QSpinBox::up-button { subcontrol-position: top right; }
+QSpinBox::down-button { subcontrol-position: bottom right; }
+QSpinBox::up-arrow, QSpinBox::down-arrow { width: 0px; height: 0px; image: none; }

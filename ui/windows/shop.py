@@ -1,7 +1,7 @@
 """Основное окно магазина и навигация по ролям."""
 from pathlib import Path
 
-from PyQt6.QtCore import QSettings
+from PyQt6.QtCore import QSettings, Qt
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QMainWindow, QVBoxLayout, QWidget
 
@@ -9,7 +9,7 @@ from repositories import users
 from services.permissions import ROLE_NAMES, allowed, require
 from services.validators import ValidationError
 from ui.widgets.common import attempt, button, label
-from ui.widgets.images import avatar_pixmap, set_logo_on_label
+from ui.widgets.images import avatar_pixmap, icon, logo_pixmap
 from ui.windows.auth import AuthWindow
 from ui.windows.client import CartPage, CatalogPage
 from ui.windows.orders import OrdersPage
@@ -23,6 +23,12 @@ NAVIGATION = (
     ("Поставщики", "suppliers"),
 )
 
+NAV_ICONS = {
+    "Главная": "home", "Каталог": "catalog", "Корзина": "cart", "Избранное": "heart",
+    "Товары": "box", "Заказы": "orders", "Пользователи": "users", "Поставщики": "truck",
+}
+SECTION_TITLES = {"Каталог": "Каталог настольных игр", "Товары": "Управление товарами"}
+
 
 class ShopWindow(QMainWindow):
     def __init__(self):
@@ -31,6 +37,7 @@ class ShopWindow(QMainWindow):
         self.user = None
         self.theme = "light"
         self.setWindowTitle("Магазин настольных игр")
+        self.setWindowIcon(icon("logo"))
         self.resize(1180, 780)
         self.setMinimumSize(875, 650)
         self.logout()
@@ -59,12 +66,21 @@ class ShopWindow(QMainWindow):
         sidebar.setObjectName("sidebar")
         sidebar.setFixedWidth(212)
         nav = QVBoxLayout(sidebar)
-        nav.setContentsMargins(14, 18, 14, 16)
+        nav.setContentsMargins(16, 20, 16, 16)
         nav.setSpacing(8)
-        logo = label("", "brand")
-        logo.setWordWrap(True)
-        set_logo_on_label(logo)
-        nav.addWidget(logo)
+        brand = QHBoxLayout()
+        brand.setSpacing(8)
+        pixmap = logo_pixmap()
+        if pixmap is not None:
+            logo = label("")
+            logo.setPixmap(pixmap.scaled(44, 44, Qt.AspectRatioMode.KeepAspectRatio,
+                                         Qt.TransformationMode.SmoothTransformation))
+            brand.addWidget(logo)
+        name = label("Магазин настольных игр", "sidebarBrand")
+        name.setWordWrap(True)
+        brand.addWidget(name, 1)
+        nav.addLayout(brand)
+        nav.addSpacing(12)
         self.profile = button("", lambda: self.open_section("Профиль"))
         self.profile.setCheckable(True)
         nav.addWidget(self.profile)
@@ -75,18 +91,24 @@ class ShopWindow(QMainWindow):
         self.links = {"Профиль": self.profile}
         for section, right in NAVIGATION:
             if allowed(user["role"], right):
-                link = button(section, lambda name=section: self.open_section(name))
+                link = button(section, lambda name=section: self.open_section(name), icon_name=NAV_ICONS[section])
                 link.setCheckable(True)
                 nav.addWidget(link)
                 self.links[section] = link
         nav.addStretch()
-        nav.addWidget(button("Выйти", self.logout))
+        nav.addWidget(button("Выйти", self.logout, icon_name="logout"))
         outer.addWidget(sidebar)
         body = QWidget()
         self.page_layout = QVBoxLayout(body)
-        self.page_layout.setContentsMargins(18, 18, 18, 12)
+        self.page_layout.setContentsMargins(24, 20, 24, 16)
+        self.page_layout.setSpacing(16)
+        self.section_header = QHBoxLayout()
+        self.section_header.setSpacing(12)
         self.section_title = label("", "heading")
-        self.page_layout.addWidget(self.section_title)
+        self.section_title.setWordWrap(True)
+        self.section_header.addWidget(self.section_title, 1)
+        self.page_layout.addLayout(self.section_header)
+        self.header_action = None
         self.page = None
         self.section = None
         outer.addWidget(body, 1)
@@ -130,7 +152,14 @@ class ShopWindow(QMainWindow):
             self.page.deleteLater()
         self.page = page
         self.section = section
-        self.section_title.setText(section)
+        self.section_title.setText(SECTION_TITLES.get(section, section))
+        if self.header_action is not None:
+            self.section_header.removeWidget(self.header_action)
+            self.header_action.hide()
+            self.header_action.deleteLater()
+        self.header_action = getattr(page, "header_action", None)
+        if self.header_action is not None:
+            self.section_header.addWidget(self.header_action)
         self.page_layout.addWidget(page, 1)
         for name, link in self.links.items():
             link.setChecked(name == section)

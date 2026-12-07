@@ -1,64 +1,94 @@
 """Окна входа и регистрации."""
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QCheckBox, QFrame, QLineEdit, QStackedWidget, QVBoxLayout, QWidget
+from PyQt6.QtGui import QColor, QPainter
+from PyQt6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLineEdit, QStackedWidget, QVBoxLayout, QWidget
 
 from services import auth
 from ui.widgets.common import button, guarded, label, line
-from ui.widgets.images import set_logo_on_label
+from ui.widgets.images import AUTH_BACKGROUND, load_pixmap, set_logo_on_label
+
+
+class AuthBackground(QWidget):
+    def __init__(self, photo):
+        super().__init__()
+        self.photo = photo
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor("#112f2c"))
+        if self.photo is not None:
+            scaled = self.photo.scaled(
+                self.size(), Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            painter.drawPixmap((self.width() - scaled.width()) // 2,
+                               (self.height() - scaled.height()) // 2, scaled)
+            painter.fillRect(self.rect(), QColor(10, 25, 23, 120))
 
 
 class AuthWindow(QStackedWidget):
     def __init__(self, on_login):
         super().__init__()
         self.on_login = on_login
+        self.background = load_pixmap(AUTH_BACKGROUND)
         self.addWidget(self.page(False))
         self.addWidget(self.page(True))
 
     def page(self, registration):
-        page = QWidget()
+        page = AuthBackground(self.background)
         page.setObjectName("authPage")
         outer = QVBoxLayout(page)
         outer.setAlignment(Qt.AlignmentFlag.AlignCenter)
         panel = QFrame()
         panel.setObjectName("authPanel")
-        panel.setFixedWidth(410)
+        panel.setFixedWidth(480 if registration else 420)
         layout = QVBoxLayout(panel)
-        layout.setContentsMargins(32, 30, 32, 30)
+        layout.setContentsMargins(32, 24, 32, 24)
         layout.setSpacing(12)
         logo = label("", "brand")
-        set_logo_on_label(logo)
-        logo.setWordWrap(True)
-        logo.setScaledContents(False)
+        set_logo_on_label(logo, 82)
+        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(logo)
-        layout.addWidget(label("Регистрация" if registration else "Вход", "heading"))
+        title = label("Регистрация" if registration else "Вход в систему", "heading")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(title)
         email = line(placeholder="Электронная почта")
         password = line(placeholder="Пароль")
         password.setEchoMode(QLineEdit.EchoMode.Password)
         for field in (email, password):
             field.setAccessibleName(field.placeholderText())
-            layout.addWidget(field)
+        layout.addWidget(email)
         if registration:
             confirmation = line(placeholder="Подтверждение пароля")
             confirmation.setAccessibleName(confirmation.placeholderText())
             confirmation.setEchoMode(QLineEdit.EchoMode.Password)
             consent = QCheckBox("Согласие на обработку персональных данных")
-            layout.addWidget(confirmation)
+            passwords = QHBoxLayout()
+            passwords.setSpacing(8)
+            passwords.addWidget(password, 1)
+            passwords.addWidget(confirmation, 1)
+            layout.addLayout(passwords)
             layout.addWidget(consent)
 
             def submit():
                 self.register(email, password, confirmation, consent)
         else:
+            layout.addWidget(password)
             self.email = email
 
             def submit():
                 self.login(email, password)
 
         password.returnPressed.connect(submit)
+        if registration:
+            confirmation.returnPressed.connect(submit)
         layout.addWidget(button("Зарегистрироваться" if registration else "Войти", submit, True))
-        layout.addWidget(button(
+        switch = button(
             "Уже есть аккаунт? Войти" if registration else "Нет аккаунта? Зарегистрироваться",
             lambda: self.setCurrentIndex(0 if registration else 1),
-        ))
+        )
+        switch.setObjectName("authLink")
+        layout.addWidget(switch, alignment=Qt.AlignmentFlag.AlignHCenter)
         outer.addWidget(panel)
         return page
 

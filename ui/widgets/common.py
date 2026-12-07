@@ -3,15 +3,16 @@ import logging
 from functools import wraps
 
 from psycopg2 import Error as DatabaseError
-from PyQt6.QtCore import QPointF, Qt
-from PyQt6.QtGui import QPainter, QPalette, QPen, QPolygonF
+from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtGui import QIcon, QPainter
 from PyQt6.QtWidgets import (
     QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QHeaderView,
-    QLabel, QLineEdit, QListView, QMessageBox, QPushButton, QStyle, QStyleOptionComboBox,
+    QLabel, QLineEdit, QListView, QMessageBox, QPushButton, QSpinBox, QStyle, QStyleOptionComboBox, QStyleOptionSpinBox,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from services.validators import ValidationError
+from ui.widgets.images import icon
 
 logger = logging.getLogger(__name__)
 
@@ -39,11 +40,23 @@ def guarded(fn):
     return wrapper
 
 
-def button(text, callback, primary=False):
+def button(text, callback, primary=False, *, icon_name=None):
     control = QPushButton(text)
+    if icon_name:
+        control.setIcon(icon(icon_name))
+        control.setIconSize(QSize(17, 17))
     if primary:
         control.setProperty("primary", True)
     control.clicked.connect(lambda: callback())
+    return control
+
+
+def icon_button(text, icon_name, callback):
+    control = button("", callback, icon_name=icon_name)
+    control.setAccessibleName(text)
+    control.setToolTip(text)
+    control.setObjectName("iconAction")
+    control.setFixedWidth(36)
     return control
 
 
@@ -56,9 +69,11 @@ def label(text, name=None):
     return control
 
 
-def line(value="", placeholder=""):
+def line(value="", placeholder="", *, search=False):
     widget = QLineEdit(str(value) if value is not None else "")
     widget.setPlaceholderText(placeholder)
+    if search:
+        widget.addAction(icon("search"), QLineEdit.ActionPosition.LeadingPosition)
     return widget
 
 
@@ -70,15 +85,26 @@ class StyledComboBox(QComboBox):
         arrow = self.style().subControlRect(
             QStyle.ComplexControl.CC_ComboBox, option, QStyle.SubControl.SC_ComboBoxArrow, self,
         )
-        color = option.palette.color(QPalette.ColorRole.ButtonText)
-        pen = QPen(color, 1.6)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(pen)
-        painter.translate(arrow.center())
-        painter.drawPolyline(QPolygonF([QPointF(-4, -2), QPointF(0, 2), QPointF(4, -2)]))
+        glyph = icon("chevron").pixmap(16, 16)
+        painter.drawPixmap(arrow.center().x() - 7, arrow.center().y() - 7, glyph)
+
+
+class StyledSpinBox(QSpinBox):
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if self.buttonSymbols() == QSpinBox.ButtonSymbols.NoButtons:
+            return
+
+        option = QStyleOptionSpinBox()
+        self.initStyleOption(option)
+        painter = QPainter(self)
+        for control, name in ((QStyle.SubControl.SC_SpinBoxUp, "chevron-up"),
+                              (QStyle.SubControl.SC_SpinBoxDown, "chevron")):
+            area = self.style().subControlRect(QStyle.ComplexControl.CC_SpinBox, option, control, self)
+            mode = QIcon.Mode.Normal if self.isEnabled() else QIcon.Mode.Disabled
+            glyph = icon(name).pixmap(13, 13, mode)
+            painter.drawPixmap(area.center().x() - 6, area.center().y() - 6, glyph)
 
 
 def combo(choices, current=None):
@@ -104,15 +130,40 @@ def confirm(parent, text):
     return QMessageBox.question(parent, "Подтверждение", text) == QMessageBox.StandardButton.Yes
 
 
+TABLE_ROW_HEIGHT = 48
+TABLE_CONTROL_ROW_HEIGHT = 64
+NUMBER_COLUMNS = {"Цена", "Количество", "Сумма"}
+CENTERED_COLUMNS = {"ID", "Фото", "Аватар", "Чек", "Действия"}
+FIXED_COLUMN_WIDTHS = {"Фото": 72, "Аватар": 68, "Чек": 170, "Действия": 122}
+
+
+def table_alignment(heading):
+    if heading in NUMBER_COLUMNS:
+        return Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+    if heading in CENTERED_COLUMNS:
+        return Qt.AlignmentFlag.AlignCenter
+    return Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+
+
 def table(headers, stretch=None):
     widget = QTableWidget(0, len(headers))
     widget.setHorizontalHeaderLabels(headers)
+    for index, heading in enumerate(headers):
+        widget.horizontalHeaderItem(index).setTextAlignment(table_alignment(heading))
     widget.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
     widget.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
     widget.setAlternatingRowColors(True)
     widget.setWordWrap(True)
+    widget.verticalHeader().setMinimumSectionSize(TABLE_ROW_HEIGHT)
+    widget.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
     widget.verticalHeader().hide()
-    widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+    widget.horizontalHeader().setMinimumHeight(40)
+    header = widget.horizontalHeader()
+    header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+    for index, name in enumerate(headers):
+        if name in FIXED_COLUMN_WIDTHS:
+            header.setSectionResizeMode(index, QHeaderView.ResizeMode.Fixed)
+            header.resizeSection(index, FIXED_COLUMN_WIDTHS[name])
     if stretch is None:
         widget.horizontalHeader().setStretchLastSection(True)
     else:
@@ -122,21 +173,31 @@ def table(headers, stretch=None):
 
 def fill(widget, rows):
     widget.setRowCount(0)
+    control_rows = []
     for row, values in enumerate(rows):
+        if any(isinstance(value, QWidget) for value in values):
+            control_rows.append(row)
         widget.insertRow(row)
         for column, value in enumerate(values):
             if isinstance(value, QWidget):
+                if type(value) in (QWidget, QLabel):
+                    value.setProperty("tableCell", True)
                 widget.setCellWidget(row, column, value)
             else:
                 item = QTableWidgetItem(str(value) if value is not None else "—")
+                item.setTextAlignment(table_alignment(widget.horizontalHeaderItem(column).text()))
+                item.setToolTip(item.text())
                 widget.setItem(row, column, item)
     widget.resizeRowsToContents()
+    for row in control_rows:
+        widget.setRowHeight(row, max(TABLE_CONTROL_ROW_HEIGHT, widget.rowHeight(row)))
 
 
 def actions(*buttons):
     widget = QWidget()
     layout = QHBoxLayout(widget)
-    layout.setContentsMargins(4, 3, 4, 3)
+    layout.setContentsMargins(8, 4, 8, 4)
+    layout.setSpacing(8)
     for control in buttons:
         layout.addWidget(control)
     return widget
@@ -148,7 +209,10 @@ class Form(QDialog):
         self.setWindowTitle(title)
         self.setMinimumWidth(450)
         self.outer = QVBoxLayout(self)
+        self.outer.setContentsMargins(24, 24, 24, 24)
+        self.outer.setSpacing(16)
         self.form = QFormLayout()
+        self.form.setSpacing(12)
         self.outer.addLayout(self.form)
         self.controls = QDialogButtonBox(QDialogButtonBox.StandardButton.Save |
                                          QDialogButtonBox.StandardButton.Cancel)

@@ -9,7 +9,7 @@ QFrame#banner { background: #21463e; border: 1px solid #52776b; }
 QFrame#banner QLabel { background: transparent; }
 QFrame#gameCard { background: #193832; border: 1px solid #43665b; }
 QFrame#gameCard QLabel { background: transparent; }
-QFrame#gameCard QLabel#cardPhoto { background: #24453d; color: #c5d6cd; }
+QFrame#gameCard QFrame#cardPhoto { background: #24453d; color: #c5d6cd; }
 QLabel#fieldLabel, QLabel#cardSpecs { color: #c5d6cd; }
 QLabel#cardStock { color: #c5d6cd; }
 QLabel#cardStock[unavailable="true"] { color: #f1b6a4; }
@@ -46,3 +46,10 @@ QTableWidget {
     alternate-background-color: #204139;
     selection-background-color: #2d5148; selection-color: #fff7ed;
 }
+
+QFrame#contentPanel { background: #193832; border: 1px solid #43665b; border-radius: 12px; }
+QFrame#contentPanel QLabel { background: transparent; }
+QLabel#sectionHeading { color: #e9a38d; }
+QPushButton#authLink { background: transparent; border-color: transparent; color: #e9a38d; }
+QPushButton#authLink:hover { color: #f7f0e5; }
+QPushButton#authLink:focus { border-color: #e9a38d; }

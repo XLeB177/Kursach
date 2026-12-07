@@ -8,9 +8,9 @@ from PyQt6.QtWidgets import (
 from services import inventory, order_flow
 from services.calculations import totals
 from ui.widgets.common import (
-    actions, attempt, button, combo, confirm, fill, guarded, label, line, money, table,
+    StyledSpinBox, actions, attempt, button, combo, confirm, fill, guarded, icon_button, label, line, money, table,
 )
-from ui.widgets.images import banner_pixmap, load_pixmap, product_pixmap
+from ui.widgets.images import banner_pixmap, icon, load_pixmap, product_pixmap
 
 TIMES = [("До 30 мин", (0, 30)), ("31–60 мин", (30, 60)),
          ("61–120 мин", (60, 120)), ("Более 120 мин", (120, None))]
@@ -31,14 +31,17 @@ class CatalogPage(QWidget):
         self.card_grid = None
         self.cards = []
         self.card_columns = 0
+        self.category_panel = None
         self.outer = QVBoxLayout(self.catalog)
-        self.outer.setSpacing(14)
-        self.search = line(placeholder="Поиск по названию или описанию")
+        self.outer.setContentsMargins(0, 0, 0, 0)
+        self.outer.setSpacing(12)
+        self.search = line(placeholder="Поиск по названию или описанию", search=True)
         self.search.setObjectName("catalogSearch")
         self.category = self.players = self.duration = self.age = None
         if mode == "Главная":
             banner = QFrame()
             banner.setObjectName("banner")
+            banner.setMinimumHeight(216)
             content = QHBoxLayout(banner)
             content.setContentsMargins(24, 20, 24, 20)
             content.setSpacing(24)
@@ -56,18 +59,21 @@ class CatalogPage(QWidget):
                 artwork.setPixmap(pixmap)
                 content.addWidget(artwork, alignment=Qt.AlignmentFlag.AlignVCenter)
             self.outer.addWidget(banner)
-            self.outer.addWidget(label("Популярные игры", "subheading"))
+            self.outer.addWidget(label("Популярные игры", "sectionHeading"))
         else:
             self.outer.addWidget(self.search)
         self.timer = QTimer(self, interval=260, singleShot=True)
         self.timer.timeout.connect(self.refresh)
         self.search.textChanged.connect(lambda: self.timer.start())
+        self.results = QHBoxLayout()
+        self.results.setSpacing(12)
         if mode == "Каталог":
             self.add_filters()
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
-        self.outer.addWidget(self.scroll, 1)
+        self.results.addWidget(self.scroll, 1)
+        self.outer.addLayout(self.results, 1)
         self.refresh()
 
     def add_filters(self):
@@ -90,7 +96,14 @@ class CatalogPage(QWidget):
             widget.currentIndexChanged.connect(lambda: self.refresh())
         self.outer.addLayout(group)
 
-        category_row = QGridLayout()
+        category_panel = QFrame()
+        category_panel.setObjectName("contentPanel")
+        self.category_panel = category_panel
+        category_panel.setFixedWidth(156)
+        category_row = QVBoxLayout(category_panel)
+        category_row.setContentsMargins(12, 12, 12, 12)
+        category_row.setSpacing(8)
+        category_row.addWidget(label("Категории", "subheading"))
         choices = [{"name": "Все", "id": None}, *inventory.read_categories(self.actor_id)]
         self.category_buttons = []
         for index, category in enumerate(choices):
@@ -99,9 +112,9 @@ class CatalogPage(QWidget):
             control.setCheckable(True)
             control.setChecked(index == 0)
             self.category_buttons.append((category["id"], control))
-            category_row.addWidget(control, index // 4, index % 4)
-        self.outer.addWidget(label("Категории", "fieldLabel"))
-        self.outer.addLayout(category_row)
+            category_row.addWidget(control)
+        category_row.addStretch()
+        self.results.addWidget(category_panel)
 
     def select_category(self, category_id):
         self.category = category_id
@@ -121,6 +134,7 @@ class CatalogPage(QWidget):
         grid = QGridLayout(body)
         grid.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         grid.setAlignment(Qt.AlignmentFlag.AlignTop)
+        grid.setContentsMargins(0, 0, 8, 8)
         grid.setSpacing(12)
         self.card_grid = grid
         self.cards = [self.card(game, game["id"] in favorites) for game in games]
@@ -136,11 +150,18 @@ class CatalogPage(QWidget):
         self.arrange_cards()
 
     def arrange_cards(self):
-        columns = 3 if self.width() >= 750 else 2
+        if self.category_panel is not None:
+            self.category_panel.setFixedWidth(132 if self.width() < 800 else 156)
+        if self.mode == "Главная":
+            columns = max(1, len(self.cards))
+        elif self.mode == "Избранное":
+            columns = 4 if self.width() >= 854 else 3 if self.width() >= 680 else 2
+        else:
+            columns = 3 if self.width() >= 800 else 2
         if self.card_grid is None or columns == self.card_columns:
             return
         self.card_columns = columns
-        for column in range(3):
+        for column in range(max(4, columns)):
             self.card_grid.setColumnStretch(column, int(column < columns))
         for index, card in enumerate(self.cards):
             self.card_grid.removeWidget(card)
@@ -149,18 +170,28 @@ class CatalogPage(QWidget):
     def card(self, game, favorite):
         card = QFrame()
         card.setObjectName("gameCard")
+        if self.mode == "Главная":
+            card.setMinimumWidth(190)
         content = QVBoxLayout(card)
         content.setContentsMargins(12, 12, 12, 12)
         content.setSpacing(8)
-        photo = label("", "cardPhoto")
-        photo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        photo = QFrame()
+        photo.setObjectName("cardPhoto")
         photo.setMinimumHeight(154)
+        photo_layout = QVBoxLayout(photo)
+        photo_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        photo_layout.setContentsMargins(8, 4, 8, 4)
+        photo_layout.setSpacing(4)
+        picture = label("")
         pixmap = load_pixmap(game["image_path"])
         if pixmap is None:
-            photo.setText("Нет фото")
+            picture.setPixmap(icon("image").pixmap(22, 22))
+            photo_layout.addWidget(picture, alignment=Qt.AlignmentFlag.AlignHCenter)
+            photo_layout.addWidget(label("Нет фото", "fieldLabel"), alignment=Qt.AlignmentFlag.AlignHCenter)
         else:
-            photo.setPixmap(pixmap.scaled(142, 142, Qt.AspectRatioMode.KeepAspectRatio,
-                                          Qt.TransformationMode.SmoothTransformation))
+            picture.setPixmap(pixmap.scaled(142, 142, Qt.AspectRatioMode.KeepAspectRatio,
+                                            Qt.TransformationMode.SmoothTransformation))
+            photo_layout.addWidget(picture, alignment=Qt.AlignmentFlag.AlignHCenter)
         title = label(game["name"], "subheading")
         title.setWordWrap(True)
         title.setMinimumHeight(40)
@@ -183,7 +214,7 @@ class CatalogPage(QWidget):
         content.addWidget(button("Открыть карточку", lambda: self.open_game(game["id"]), True))
         content.addWidget(button(
             "Убрать из избранного" if favorite else "Добавить в избранное",
-            lambda: self.toggle_favorite(game["id"], not favorite),
+            lambda: self.toggle_favorite(game["id"], not favorite), icon_name="heart",
         ))
         return card
 
@@ -202,21 +233,33 @@ class CatalogPage(QWidget):
         game = games[0]
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.addWidget(button("← Назад", self.close_game), alignment=Qt.AlignmentFlag.AlignLeft)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+        layout.addWidget(button("Назад", self.close_game, icon_name="back"), alignment=Qt.AlignmentFlag.AlignLeft)
         contents = QScrollArea()
         contents.setWidgetResizable(True)
         contents.setFrameShape(QFrame.Shape.NoFrame)
         layout.addWidget(contents, 1)
         card = QWidget()
         contents.setWidget(card)
-        details = QVBoxLayout(card)
-        summary = QHBoxLayout()
+        summary = QHBoxLayout(card)
+        summary.setContentsMargins(0, 0, 0, 0)
         summary.setSpacing(24)
-        details.addLayout(summary)
-        photo = label("")
-        photo.setPixmap(product_pixmap(game["image_path"], 200))
-        summary.addWidget(photo, alignment=Qt.AlignmentFlag.AlignTop)
+        media = QVBoxLayout()
+        media.setSpacing(12)
+        photo = label("", "detailPhoto")
+        photo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        photo.setMinimumHeight(260)
+        photo.setPixmap(product_pixmap(game["image_path"], 216))
+        media.addWidget(photo)
+        media.addWidget(label("Описание", "sectionHeading"))
+        description = label(game["description"])
+        description.setWordWrap(True)
+        media.addWidget(description)
+        media.addStretch()
+        summary.addLayout(media, 1)
         fields = QVBoxLayout()
+        fields.setSpacing(12)
         summary.addLayout(fields, 1)
         title = label(game["name"], "heading")
         title.setWordWrap(True)
@@ -225,7 +268,7 @@ class CatalogPage(QWidget):
         fields.addWidget(label(f"{game['players_min']}–{game['players_max']} игроков  ·  "
                                f"{game['play_time']} мин  ·  {game['age']}+"))
         if game["quantity"]:
-            amount = QSpinBox()
+            amount = StyledSpinBox()
             amount.setRange(1, game["quantity"])
             amount.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
             amount.setFixedWidth(77)
@@ -241,11 +284,6 @@ class CatalogPage(QWidget):
         toggle.setProperty("favorited", product_id in favorites)
         fields.addWidget(toggle, alignment=Qt.AlignmentFlag.AlignLeft)
         fields.addStretch()
-        details.addWidget(label("Описание", "subheading"))
-        description = label(game["description"])
-        description.setWordWrap(True)
-        details.addWidget(description)
-        details.addStretch()
 
         self.close_game()
         self.detail = page
@@ -275,14 +313,32 @@ class CartPage(QWidget):
     def __init__(self, parent, actor_id):
         super().__init__(parent)
         self.actor_id = actor_id
-        layout = QVBoxLayout(self)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(16)
         self.table = table(("Фото", "Название", "Цена", "Количество", "Действия"), stretch=1)
         layout.addWidget(self.table, 1)
+        summary = QVBoxLayout()
+        summary.setSpacing(12)
+        self.clear = button("Очистить корзину", self.clear_cart, icon_name="trash")
+        summary.addWidget(self.clear, alignment=Qt.AlignmentFlag.AlignRight)
+        panel = QFrame()
+        panel.setObjectName("contentPanel")
+        panel.setFixedWidth(212)
+        totals_layout = QVBoxLayout(panel)
+        totals_layout.setContentsMargins(16, 16, 16, 16)
+        totals_layout.setSpacing(8)
+        totals_layout.addWidget(label("Итого", "sectionHeading"))
+        self.item_count = label("")
+        totals_layout.addWidget(self.item_count)
         self.total = label("", "cartTotal")
+        self.total.setWordWrap(True)
+        totals_layout.addWidget(self.total)
+        summary.addWidget(panel)
         self.order = button("Заказать", self.checkout, True)
-        self.clear = button("Очистить корзину", self.clear_cart)
-        layout.addWidget(self.total)
-        layout.addWidget(actions(self.clear, self.order))
+        summary.addWidget(self.order)
+        summary.addStretch()
+        layout.addLayout(summary)
         self.refresh()
 
     @guarded
@@ -295,18 +351,17 @@ class CartPage(QWidget):
             name = game["name"]
             if game["stock"] < game["quantity"]:
                 name += f" (доступно {game['stock']} шт.)"
-            amount = QSpinBox()
+            amount = StyledSpinBox()
             amount.setRange(1, max(game["stock"], game["quantity"]))
             amount.setValue(game["quantity"])
             rows.append((photo, name, money(game["price"]), amount, actions(
-                button("Сохранить", lambda key=game["id"], field=amount: self.change(key, field.value())),
-                button("Удалить", lambda key=game["id"]: self.remove(key)),
+                icon_button("Сохранить количество", "save", lambda key=game["id"], field=amount: self.change(key, field.value())),
+                icon_button("Удалить товар", "trash", lambda key=game["id"]: self.remove(key)),
             )))
         fill(self.table, rows)
-        for row in range(len(rows)):
-            self.table.setRowHeight(row, 54)
         count, total = totals(games)
-        self.total.setText(f"Итого · {count} шт. · {money(total)}")
+        self.item_count.setText(f"{count} шт.")
+        self.total.setText(money(total))
         self.order.setEnabled(bool(games))
         self.clear.setEnabled(bool(games))
 

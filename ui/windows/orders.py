@@ -1,12 +1,12 @@
 """Список заказов клиента и рабочий раздел сотрудников."""
 from PyQt6.QtCore import QTimer
-from PyQt6.QtWidgets import QDialog, QHBoxLayout, QPushButton, QSpinBox, QTabBar, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QDialog, QHBoxLayout, QTabBar, QVBoxLayout, QWidget
 
 from repositories.orders import NEW, STATUSES
 from services import inventory, order_flow
 from services.validators import ValidationError
 from ui.widgets.common import (
-    Form, actions, button, combo, confirm, date, fill, guarded, label, line, money, table,
+    Form, StyledSpinBox, actions, button, combo, confirm, date, fill, guarded, icon_button, label, line, money, table,
 )
 from ui.widgets.files import download_receipt
 
@@ -16,24 +16,29 @@ class OrdersPage(QWidget):
         super().__init__(parent)
         self.actor_id, self.own = actor_id, own
         outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(12)
         self.search = self.sort = self.tabs = None
         if not own:
+            self.header_action = button("Добавить заказ", self.edit, icon_name="plus")
             self.tabs = QTabBar()
+            self.tabs.setExpanding(False)
             for title in ("Все", "Новые", "В обработке", "Доставленные"):
                 self.tabs.addTab(title)
             outer.addWidget(self.tabs)
-            self.search = line(placeholder="ID, имя клиента, почта или название товара")
+            self.search = line(placeholder="ID, имя клиента, почта или название товара", search=True)
             self.sort = combo([("Сначала новые", True), ("Сначала старые", False)])
             controls = QHBoxLayout()
+            controls.setSpacing(12)
             controls.addWidget(self.search, 1)
             controls.addWidget(self.sort)
-            controls.addWidget(button("Добавить заказ", self.edit, True))
             outer.addLayout(controls)
         headers = ("ID",) if own else ("ID", "Пользователь")
         self.table = table(headers + ("Содержимое", "Сумма", "Статус", "Дата заказа", "Чек", "Действия"), stretch=len(headers))
         outer.addWidget(self.table, 1)
         self.message = label("")
         outer.addWidget(self.message)
+        self.message.hide()
         if not own:
             self.timer = QTimer(self, interval=260, singleShot=True)
             self.timer.timeout.connect(self.refresh)
@@ -53,18 +58,17 @@ class OrdersPage(QWidget):
         for order in order_flow.list_orders(self.actor_id, own=self.own, **filters):
             key = order["id"]
             summary = (key,) if self.own else (key, f"{order['name']}\n{order['email']}")
-            receipt = button("Скачать чек", lambda order_id=key: self.receipt(order_id))
-            remove = button("Удалить", lambda order_id=key: self.delete(order_id))
+            receipt = actions(button("Скачать чек", lambda order_id=key: self.receipt(order_id), icon_name="receipt"))
+            remove = icon_button("Удалить заказ", "trash", lambda order_id=key: self.delete(order_id))
             remove.setEnabled(not self.own or order["status"] == NEW)
             operations = [remove]
             if not self.own:
-                operations.insert(0, button("Изменить", lambda order_id=key: self.edit(order_id)))
+                operations.insert(0, icon_button("Изменить заказ", "edit", lambda order_id=key: self.edit(order_id)))
             rows.append((*summary, order["content"], money(order["total"]), order["status"],
                          date(order["created_at"]), receipt, actions(*operations)))
         fill(self.table, rows)
-        for index in range(len(rows)):
-            self.table.setRowHeight(index, max(48, self.table.rowHeight(index)))
-        self.message.setText("" if rows else "Заказы не найдены")
+        self.message.setText("Заказы не найдены")
+        self.message.setVisible(not rows)
 
     @guarded
     def receipt(self, order_id):
@@ -114,17 +118,16 @@ class OrderForm(Form):
         index = self.positions.rowCount()
         self.positions.insertRow(index)
         product = combo(self.product_choices if self.editable else [(name, product_id)], product_id)
-        amount = QSpinBox()
+        amount = StyledSpinBox()
         amount.setRange(1, 1_000_000)
         amount.setValue(quantity)
-        remove = QPushButton("Убрать")
+        remove = icon_button("Убрать позицию", "close", lambda: self.remove_line(remove))
         product.setEnabled(self.editable)
         amount.setEnabled(self.editable)
         remove.setVisible(self.editable)
-        remove.clicked.connect(lambda: self.remove_line(remove))
         for column, widget in enumerate((product, amount, remove)):
             self.positions.setCellWidget(index, column, widget)
-        self.positions.setRowHeight(index, 36)
+        self.positions.setRowHeight(index, 56)
 
     def remove_line(self, control):
         for index in range(self.positions.rowCount()):
