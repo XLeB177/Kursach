@@ -20,6 +20,7 @@ def write_receipt(order, items, target):
         from reportlab.pdfbase import pdfmetrics
         from reportlab.pdfbase.ttfonts import TTFont
         from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+        from reportlab.platypus.doctemplate import LayoutError
     except ImportError as exc:
         raise ValidationError("Установите ReportLab для сохранения PDF-чека") from exc
 
@@ -42,10 +43,10 @@ def write_receipt(order, items, target):
     rows = [["№", "Наименование", "Цена", "Кол-во", "Сумма"]]
     for index, item in enumerate(items, 1):
         rows.append([
-            index, paragraph(item["name"]), number(item["price"]), item["quantity"],
+            str(index), paragraph(item["name"]), number(item["price"]), str(item["quantity"]),
             number(line_total(item["price"], item["quantity"])),
         ])
-    table = Table(rows, colWidths=(27, 211, 76, 52, 85), repeatRows=1)
+    table = Table(rows, colWidths=(27, 211, 76, 52, 85), repeatRows=1, splitByRow=0, splitInRow=1)
     table.setStyle(TableStyle([
         ("FONTNAME", (0, 0), (-1, -1), font),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e4ebe8")),
@@ -70,6 +71,8 @@ def write_receipt(order, items, target):
             temporary = Path(file.name)
         SimpleDocTemplate(str(temporary), pagesize=A4, title=f"Чек по заказу № {order['id']}").build(story)
         temporary.replace(target)
+    except LayoutError as exc:
+        raise ValidationError("Не удалось разместить данные заказа в PDF-чеке") from exc
     except OSError as exc:
         raise ValidationError("Не удалось сохранить чек. Проверьте место и права на запись") from exc
     finally:

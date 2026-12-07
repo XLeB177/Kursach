@@ -1,5 +1,5 @@
 """Витрина магазина, карточки и корзина клиента."""
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QSignalBlocker, Qt, QTimer
 from PyQt6.QtWidgets import (
     QFrame, QGridLayout, QHBoxLayout, QLayout, QMessageBox, QScrollArea, QSpinBox, QStackedWidget,
     QVBoxLayout, QWidget,
@@ -313,6 +313,7 @@ class CartPage(QWidget):
     def __init__(self, parent, actor_id):
         super().__init__(parent)
         self.actor_id = actor_id
+        self.cart_rows = []
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(16)
@@ -344,6 +345,7 @@ class CartPage(QWidget):
     @guarded
     def refresh(self):
         games = order_flow.get_cart(self.actor_id)
+        self.cart_rows = []
         rows = []
         for game in games:
             photo = label("")
@@ -354,25 +356,42 @@ class CartPage(QWidget):
             amount = StyledSpinBox()
             amount.setRange(1, max(game["stock"], game["quantity"]))
             amount.setValue(game["quantity"])
+            amount.setKeyboardTracking(False)
+            amount.valueChanged.connect(lambda value, item=game: self.quantity_changed(item, value))
+            self.cart_rows.append((game, amount))
             rows.append((photo, name, money(game["price"]), amount, actions(
-                icon_button("Сохранить количество", "save", lambda key=game["id"], field=amount: self.change(key, field.value())),
                 icon_button("Удалить товар", "trash", lambda key=game["id"]: self.remove(key)),
             )))
         fill(self.table, rows)
-        count, total = totals(games)
-        self.item_count.setText(f"{count} шт.")
-        self.total.setText(money(total))
+        self.update_totals()
         self.order.setEnabled(bool(games))
         self.clear.setEnabled(bool(games))
 
-    @guarded
-    def change(self, product_id, quantity):
-        order_flow.change_cart(self.actor_id, product_id, quantity)
-        self.refresh()
+    def update_totals(self):
+        count, total = totals([
+            {"price": game["price"], "quantity": amount.value()}
+            for game, amount in self.cart_rows
+        ])
+        self.item_count.setText(f"{count} шт.")
+        self.total.setText(money(total))
 
+    def save_quantity(self, game, quantity):
+        if quantity == game["quantity"]:
+            return True
+        saved, _ = attempt(self, order_flow.change_cart, self.actor_id, game["id"], quantity)
+        if saved:
+            game["quantity"] = quantity
+        return saved
+
+    def quantity_changed(self, game, quantity):
+        self.update_totals()
+        self.save_quantity(game, quantity)
+
+    @guarded
     def remove(self, product_id):
         if confirm(self, "Удалить игру из корзины?"):
-            self.change(product_id, 0)
+            order_flow.change_cart(self.actor_id, product_id, 0)
+            self.refresh()
 
     @guarded
     def clear_cart(self):
@@ -382,6 +401,13 @@ class CartPage(QWidget):
 
     @guarded
     def checkout(self):
+        for _, amount in self.cart_rows:
+            with QSignalBlocker(amount):
+                amount.interpretText()
+        self.update_totals()
+        for game, amount in self.cart_rows:
+            if not self.save_quantity(game, amount.value()):
+                return
         order_id = order_flow.checkout(self.actor_id)
         self.refresh()
         QMessageBox.information(self, "Заказ оформлен", f"Заказ № {order_id} оформлен. Получение в магазине.")
